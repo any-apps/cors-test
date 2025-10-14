@@ -46,6 +46,13 @@ go run main.go -url https://api.example.com/data -method POST
 go run main.go -url https://api.example.com/data -verbose
 ```
 
+### Quiet Mode (for scripting)
+
+```bash
+go run main.go -url https://api.example.com/data -quiet
+echo $?  # Check exit code
+```
+
 ### All Options Together
 
 ```bash
@@ -62,6 +69,18 @@ go run main.go -url https://api.example.com/data \
 - `-header string`: Custom headers to send with the request (can be used multiple times)
 - `-method string`: HTTP method to use (default: "GET")
 - `-verbose`: Show detailed output including all response headers
+- `-quiet`: Suppress non-essential output (for scripting use)
+
+## Exit Codes
+
+The application returns different exit codes based on the test results:
+
+- `0`: CORS is properly configured and enabled
+- `1`: CORS is not enabled (missing Access-Control-Allow-Origin header)
+- `2`: HTTP error (status code 400 or higher)
+- `3`: Network or request error
+
+This allows for easy integration into scripts and automation tools.
 
 ## Header Format
 
