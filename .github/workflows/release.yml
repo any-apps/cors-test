@@ -1,0 +1,154 @@
+name: Build and Release
+
+on:
+  push:
+    branches: [ main, develop ]
+    tags: [ 'v*.*.*' ]
+  pull_request:
+    branches: [ main ]
+
+env:
+  GO_VERSION: '1.21'
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+
+      - name: Verify dependencies
+        run: go mod verify
+
+      - name: Run go vet
+        run: go vet ./...
+
+      - name: Run tests
+        run: go test -v ./...
+
+      - name: Build for current platform
+        run: go build -v -o cors-test .
+
+      - name: Test binary
+        run: ./cors-test -url https://httpbin.org/get
+
+  build:
+    name: Build binaries
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - goos: linux
+            goarch: amd64
+            file_name: cors-test-linux-amd64
+            asset_name: cors-test-linux-amd64
+          - goos: linux
+            goarch: arm64
+            file_name: cors-test-linux-arm64
+            asset_name: cors-test-linux-arm64
+          - goos: windows
+            goarch: amd64
+            file_name: cors-test-windows-amd64.exe
+            asset_name: cors-test-windows-amd64.exe
+          - goos: windows
+            goarch: arm64
+            file_name: cors-test-windows-arm64.exe
+            asset_name: cors-test-windows-arm64.exe
+          - goos: darwin
+            goarch: amd64
+            file_name: cors-test-darwin-amd64
+            asset_name: cors-test-darwin-amd64
+          - goos: darwin
+            goarch: arm64
+            file_name: cors-test-darwin-arm64
+            asset_name: cors-test-darwin-arm64
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+
+      - name: Build binary
+        env:
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+        run: |
+          go mod download
+          go build -ldflags="-s -w" -o ${{ matrix.file_name }} .
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v3
+        with:
+          name: ${{ matrix.asset_name }}
+          path: ${{ matrix.file_name }}
+          retention-days: 30
+
+  release:
+    name: Create Release
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && contains(github.ref, 'refs/tags/v')
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Download all artifacts
+        uses: actions/download-artifact@v3
+        with:
+          path: artifacts
+
+      - name: Get tag name
+        id: tag
+        run: |
+          echo "tag_name=$(basename ${{ github.ref }})" >> $GITHUB_OUTPUT
+
+      - name: Create release
+        uses: softprops/action-gh-release@v1
+        with:
+          files: |
+            artifacts/cors-test-linux-amd64/cors-test-linux-amd64
+            artifacts/cors-test-linux-arm64/cors-test-linux-arm64
+            artifacts/cors-test-windows-amd64.exe/cors-test-windows-amd64.exe
+            artifacts/cors-test-windows-arm64.exe/cors-test-windows-arm64.exe
+            artifacts/cors-test-darwin-amd64/cors-test-darwin-amd64
+            artifacts/cors-test-darwin-arm64/cors-test-darwin-arm64
+          generate_release_notes: true
+          draft: false
+          prerelease: ${{ contains(steps.tag.outputs.tag_name, 'alpha') || contains(steps.tag.outputs.tag_name, 'beta') || contains(steps.tag.outputs.tag_name, 'rc') }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  update_readme:
+    name: Update README with latest release info
+    needs: release
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && contains(github.ref, 'refs/tags/v')
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Get latest release info
+        id: latest_release
+        run: |
+          echo "tag_name=$(basename ${{ github.ref }})" >> $GITHUB_OUTPUT
+
+      - name: Update README with latest version
+        run: |
+          # This could be enhanced to automatically update version badges or links
+          echo "Latest release: ${{ steps.latest_release.outputs.tag_name }}"
