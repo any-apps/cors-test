@@ -1,0 +1,178 @@
+# CORS Test Application
+
+A simple Go application to test CORS (Cross-Origin Resource Sharing) headers for any URL.
+
+## Features
+
+- Test CORS headers for any URL
+- Send custom headers with requests
+- Support for different HTTP methods
+- Detailed CORS analysis and validation
+- Verbose output mode for debugging
+
+## Installation
+
+Make sure you have Go installed on your system (version 1.21 or later).
+
+```bash
+git clone <repository-url>
+cd cors-test
+go mod tidy
+```
+
+## Usage
+
+### Basic Usage
+
+```bash
+go run main.go -url https://api.example.com/data
+```
+
+### With Custom Headers
+
+```bash
+go run main.go -url https://api.example.com/data -header "Authorization: Bearer token123" -header "X-API-Key: abc123"
+```
+
+### With Different HTTP Method
+
+```bash
+go run main.go -url https://api.example.com/data -method POST
+```
+
+### Verbose Output
+
+```bash
+go run main.go -url https://api.example.com/data -verbose
+```
+
+### All Options Together
+
+```bash
+go run main.go -url https://api.example.com/data \
+  -header "Authorization: Bearer token123" \
+  -header "Content-Type: application/json" \
+  -method POST \
+  -verbose
+```
+
+## Command Line Options
+
+- `-url string`: URL to test for CORS (required)
+- `-header string`: Custom headers to send with the request (can be used multiple times)
+- `-method string`: HTTP method to use (default: "GET")
+- `-verbose`: Show detailed output including all response headers
+
+## Header Format
+
+When using the `-header` flag, use the format `Key: Value`:
+
+```bash
+-header "Authorization: Bearer token123"
+-header "Content-Type: application/json"
+-header "X-Custom-Header: custom-value"
+```
+
+## Output
+
+The application will display:
+
+- ✅ CORS status (enabled/disabled)
+- Allowed origins
+- Allowed methods
+- Allowed headers
+- Credentials support
+- Max age settings
+- Exposed headers
+- Security warnings (e.g., allowing all origins)
+
+## Example Output
+
+```
+=== CORS Test Results ===
+Status Code: 200
+✅ CORS: Enabled
+   Allowed Origins: *
+   ⚠️  Warning: Allows all origins (not recommended for production)
+   Allowed Methods: GET, POST, PUT, DELETE
+   Allowed Headers: Content-Type, Authorization, X-API-Key
+   Credentials: Not allowed
+   Max Age: 86400 seconds
+```
+
+## Security Notes
+
+- Be cautious when testing with wildcard origins (`*`) in production environments
+- Always verify CORS configuration matches your security requirements
+- The application automatically sets `Origin: https://example.com` for testing
+
+## Building
+
+To build a standalone executable:
+
+```bash
+go build -o cors-test main.go
+```
+
+Then run:
+
+```bash
+./cors-test -url https://api.example.com/data
+```
+
+## Download Pre-built Binaries
+
+Pre-built binaries for multiple platforms are available on the [GitHub Releases](https://github.com/your-username/cors-test/releases) page.
+
+### Supported Platforms
+
+- **Linux** (amd64, arm64)
+- **Windows** (amd64, arm64)
+- **macOS** (amd64, arm64)
+
+### Installation
+
+1. Go to the [latest release](https://github.com/your-username/cors-test/releases/latest)
+2. Download the appropriate binary for your platform
+3. Extract and run the executable
+
+**Linux/macOS:**
+```bash
+# Make executable and run
+chmod +x cors-test-linux-amd64
+./cors-test-linux-amd64 -url https://api.example.com/data
+```
+
+**Windows:**
+```cmd
+cors-test-windows-amd64.exe -url https://api.example.com/data
+```
+
+## GitHub Actions Workflow
+
+This project includes a GitHub Actions workflow that automatically:
+
+- **Tests** the code on every pull request
+- **Builds** binaries for multiple platforms on every push to main/develop
+- **Creates releases** with downloadable binaries when a version tag is pushed
+
+### Creating a Release
+
+To create a new release:
+
+1. Update the version in `go.mod` if needed
+2. Create and push a version tag:
+   ```bash
+   git tag v1.0.0
+   git push origin v1.0.0
+   ```
+
+3. The workflow will automatically build binaries and create a GitHub release
+
+### Workflow Features
+
+- **Cross-platform builds** for Linux, Windows, and macOS
+- **Multiple architectures** (amd64, arm64)
+- **Automated testing** with `go vet` and `go test`
+- **Release notes generation**
+- **Artifact management** with 30-day retention
