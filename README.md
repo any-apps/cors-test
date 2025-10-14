@@ -118,6 +118,34 @@ Then run:
 
 ```bash
 ./cors-test -url https://api.example.com/data
+
+```
+
+### Using Make (Recommended)
+
+The project includes a `Makefile` with convenient build targets:
+
+```bash
+# Build for current platform
+make build
+
+# Run full development workflow (format, vet, test, build)
+make dev
+
+# Build for all platforms
+make build-all
+
+# Run tests
+make test
+
+# Clean build artifacts
+make clean
+
+# Show all available targets
+make help
+```
+>>>>>>> REPLACE
+</insert_content>
 ```
 
 ## Download Pre-built Binaries
