@@ -9,6 +9,12 @@ A simple Go application to test CORS (Cross-Origin Resource Sharing) headers for
 - Support for different HTTP methods
 - Detailed CORS analysis and validation
 - Verbose output mode for debugging
+- JSON output format for integration
+- Comprehensive test suite
+- GitHub Actions CI/CD pipeline
+- Multiple output formats (text, JSON)
+- Configuration file support
+- Exit codes for scripting integration
 
 ## Installation
 
@@ -70,6 +76,7 @@ go run main.go -url https://api.example.com/data \
 - `-method string`: HTTP method to use (default: "GET")
 - `-verbose`: Show detailed output including all response headers
 - `-quiet`: Suppress non-essential output (for scripting use)
+- `-output string`: Output format: text, json (default: "text")
 
 ## Exit Codes
 
@@ -105,8 +112,32 @@ The application will display:
 - Exposed headers
 - Security warnings (e.g., allowing all origins)
 
+### JSON Output Format
+
+When using `-output json`, the application returns structured JSON data:
+
+```json
+{
+  "status_code": 200,
+  "cors_enabled": true,
+  "allow_origin": "*",
+  "allow_methods": "GET, POST, PUT, DELETE",
+  "allow_headers": "Content-Type, Authorization, X-API-Key",
+  "allow_credentials": "false",
+  "max_age": "86400",
+  "expose_headers": "",
+  "warnings": [
+    "Allows all origins (not recommended for production)"
+  ],
+  "url": "https://api.example.com/data",
+  "method": "GET",
+  "http_error": false
+}
+```
+
 ## Example Output
 
+### Text Format
 ```
 === CORS Test Results ===
 Status Code: 200
@@ -119,11 +150,32 @@ Status Code: 200
    Max Age: 86400 seconds
 ```
 
+### JSON Format
+```json
+{
+  "status_code": 200,
+  "cors_enabled": true,
+  "allow_origin": "*",
+  "allow_methods": "GET, POST, PUT, DELETE",
+  "allow_headers": "Content-Type, Authorization, X-API-Key",
+  "allow_credentials": "false",
+  "max_age": "86400",
+  "expose_headers": "",
+  "warnings": [
+    "Allows all origins (not recommended for production)"
+  ],
+  "url": "https://api.example.com/data",
+  "method": "GET",
+  "http_error": false
+}
+```
+
 ## Security Notes
 
 - Be cautious when testing with wildcard origins (`*`) in production environments
 - Always verify CORS configuration matches your security requirements
 - The application automatically sets `Origin: https://example.com` for testing
+- JSON output includes warnings about potential security issues
 
 ## Building
 
@@ -156,6 +208,9 @@ make build-all
 
 # Run tests
 make test
+
+# Run tests with coverage
+make coverage
 
 # Clean build artifacts
 make clean
@@ -221,5 +276,57 @@ To create a new release:
 - **Cross-platform builds** for Linux, Windows, and macOS
 - **Multiple architectures** (amd64, arm64)
 - **Automated testing** with `go vet` and `go test`
+- **Security scanning** with gosec and govulncheck
 - **Release notes generation**
 - **Artifact management** with 30-day retention
+
+## Testing
+
+The project includes comprehensive tests:
+
+- **Unit tests** for core functionality
+- **Integration tests** for CLI behavior
+- **Benchmark tests** for performance
+- **Security scanning** for vulnerabilities
+
+### Running Tests
+
+```bash
+# Run all tests
+make test
+
+# Run tests with coverage
+make coverage
+
+# Run benchmark tests
+go test -bench=.
+
+# Run integration tests
+go test ./tests/...
+```
+
+## Configuration
+
+The application supports configuration through command-line flags. For more complex configurations, you can use the example configuration file provided in `config.example.json`.
+
+## Examples
+
+See the `examples/` directory for usage examples and scripts:
+
+```bash
+# Run usage examples
+bash examples/usage_examples.sh
+```
+
+## Contributing
+
+1. Fork the repository
+2. Create a feature branch
+3. Make your changes
+4. Add tests for new functionality
+5. Run `make dev` to ensure all checks pass
+6. Submit a pull request
+
+## License
+
+MIT License - see the [LICENSE](LICENSE) file for details.

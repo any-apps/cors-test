@@ -1,0 +1,23 @@
+{
+  "default_headers": [
+    "User-Agent: CORS-Test/1.0",
+    "Accept: application/json"
+  ],
+  "timeout_seconds": 10,
+  "default_method": "GET",
+  "follow_redirects": false,
+  "insecure_ssl": false,
+  "output_format": "text",  // "text", "json", "csv"
+  "verbose": false,
+  "quiet": false,
+  "additional_cors_headers": [
+    "Access-Control-Allow-Origin",
+    "Access-Control-Allow-Methods", 
+    "Access-Control-Allow-Headers",
+    "Access-Control-Allow-Credentials",
+    "Access-Control-Max-Age",
+    "Access-Control-Expose-Headers",
+    "Access-Control-Request-Method",
+    "Access-Control-Request-Headers"
+  ]
+}

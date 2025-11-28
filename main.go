@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"flag"
 	"fmt"
 	"log"
@@ -16,17 +17,24 @@ func main() {
 	var method string
 	var verbose bool
 	var quiet bool
+	var outputFormat string
 
 	flag.StringVar(&url, "url", "", "URL to test for CORS (required)")
 	flag.Var(&headers, "header", "Custom headers to send with the request (can be used multiple times)")
 	flag.StringVar(&method, "method", "GET", "HTTP method to use")
 	flag.BoolVar(&verbose, "verbose", false, "Show detailed output")
 	flag.BoolVar(&quiet, "quiet", false, "Suppress non-essential output")
+	flag.StringVar(&outputFormat, "output", "text", "Output format: text, json")
 	flag.Parse()
 
 	// Check if URL is provided
 	if url == "" {
 		log.Fatal("URL is required. Use -url flag to specify the URL to test.")
+	}
+
+	// Validate output format
+	if outputFormat != "text" && outputFormat != "json" {
+		log.Fatal("Output format must be either 'text' or 'json'")
 	}
 
 	// Create HTTP client with timeout
@@ -74,7 +82,7 @@ func main() {
 	defer resp.Body.Close()
 
 	// Analyze CORS headers and get exit code
-	exitCode := analyzeCORSHeaders(resp, verbose, quiet)
+	exitCode := analyzeCORSHeaders(resp, verbose, quiet, outputFormat)
 	os.Exit(exitCode)
 }
 
@@ -89,7 +97,24 @@ func (f *flagArray) Set(value string) error {
 	return nil
 }
 
-func analyzeCORSHeaders(resp *http.Response, verbose, quiet bool) int {
+type CORSResult struct {
+	StatusCode           int                    `json:"status_code"`
+	CORSEnabled          bool                   `json:"cors_enabled"`
+	AllowOrigin          string                 `json:"allow_origin"`
+	AllowMethods         string                 `json:"allow_methods"`
+	AllowHeaders         string                 `json:"allow_headers"`
+	AllowCredentials     string                 `json:"allow_credentials"`
+	MaxAge               string                 `json:"max_age"`
+	ExposeHeaders        string                 `json:"expose_headers"`
+	AllHeaders           map[string]string      `json:"all_headers,omitempty"`
+	Warnings             []string               `json:"warnings,omitempty"`
+	ErrorMessage         string                 `json:"error_message,omitempty"`
+	URL                  string                 `json:"url"`
+	Method               string                 `json:"method"`
+	HTTPError            bool                   `json:"http_error"`
+}
+
+func analyzeCORSHeaders(resp *http.Response, verbose, quiet bool, outputFormat string) int {
 	var exitCode int
 
 	corsHeaders := map[string]string{
@@ -103,82 +128,117 @@ func analyzeCORSHeaders(resp *http.Response, verbose, quiet bool) int {
 
 	// Check if CORS is enabled
 	allowOrigin := corsHeaders["Access-Control-Allow-Origin"]
+	
+	// Create result struct
+	result := CORSResult{
+		StatusCode:       resp.StatusCode,
+		CORSEnabled:      allowOrigin != "",
+		AllowOrigin:      allowOrigin,
+		AllowMethods:     corsHeaders["Access-Control-Allow-Methods"],
+		AllowHeaders:     corsHeaders["Access-Control-Allow-Headers"],
+		AllowCredentials: corsHeaders["Access-Control-Allow-Credentials"],
+		MaxAge:           corsHeaders["Access-Control-Max-Age"],
+		ExposeHeaders:    corsHeaders["Access-Control-Expose-Headers"],
+		URL:              resp.Request.URL.String(),
+		Method:           resp.Request.Method,
+		HTTPError:        resp.StatusCode >= 400,
+		Warnings:         []string{},
+	}
+
+	// Check if CORS is enabled
 	if allowOrigin == "" {
 		// CORS not enabled
 		exitCode = 1
-		if !quiet {
-			fmt.Printf("\n=== CORS Test Results ===\n")
-			fmt.Printf("Status Code: %d\n", resp.StatusCode)
-			fmt.Println("❌ CORS: Not enabled (no Access-Control-Allow-Origin header)")
-		}
+		result.ErrorMessage = "CORS not enabled (no Access-Control-Allow-Origin header)"
 	} else {
 		// CORS is enabled
 		exitCode = 0
-		if !quiet {
-			fmt.Printf("\n=== CORS Test Results ===\n")
-			fmt.Printf("Status Code: %d\n", resp.StatusCode)
-			fmt.Printf("✅ CORS: Enabled\n")
-			fmt.Printf("   Allowed Origins: %s\n", allowOrigin)
-
-			if allowOrigin == "*" {
-				fmt.Printf("   ⚠️  Warning: Allows all origins (not recommended for production)\n")
-			}
-		}
 
 		// Check for wildcard origin (warning but not error)
 		if allowOrigin == "*" && !quiet {
-			fmt.Printf("   ⚠️  Warning: Allows all origins (not recommended for production)\n")
+			result.Warnings = append(result.Warnings, "Allows all origins (not recommended for production)")
 		}
+	}
 
-		// Show allowed methods
-		allowMethods := corsHeaders["Access-Control-Allow-Methods"]
-		if allowMethods != "" && !quiet {
-			fmt.Printf("   Allowed Methods: %s\n", allowMethods)
+	// Check for HTTP errors
+	if resp.StatusCode >= 400 {
+		exitCode = 2
+	}
+
+	// Add all headers in verbose mode
+	if verbose {
+		allHeaders := make(map[string]string)
+		for name, values := range resp.Header {
+			allHeaders[name] = strings.Join(values, ", ")
 		}
+		result.AllHeaders = allHeaders
+	}
 
-		// Show allowed headers
-		allowHeaders := corsHeaders["Access-Control-Allow-Headers"]
-		if allowHeaders != "" && !quiet {
-			fmt.Printf("   Allowed Headers: %s\n", allowHeaders)
+	// Output based on format
+	switch outputFormat {
+	case "json":
+		jsonOutput, err := json.MarshalIndent(result, "", "  ")
+		if err != nil {
+			log.Fatalf("Error marshaling JSON output: %v", err)
 		}
-
-		// Check credentials
-		allowCredentials := corsHeaders["Access-Control-Allow-Credentials"]
+		fmt.Println(string(jsonOutput))
+	default: // text format
 		if !quiet {
-			if allowCredentials == "true" {
-				fmt.Printf("   Credentials: Allowed\n")
+			fmt.Printf("\n=== CORS Test Results ===\n")
+			fmt.Printf("Status Code: %d\n", resp.StatusCode)
+			
+			if result.ErrorMessage != "" {
+				fmt.Printf("❌ CORS: %s\n", result.ErrorMessage)
 			} else {
-				fmt.Printf("   Credentials: Not allowed\n")
+				fmt.Printf("✅ CORS: Enabled\n")
+				fmt.Printf("   Allowed Origins: %s\n", allowOrigin)
+
+				// Show warnings
+				for _, warning := range result.Warnings {
+					fmt.Printf("   ⚠️  Warning: %s\n", warning)
+				}
+
+				// Show allowed methods
+				allowMethods := corsHeaders["Access-Control-Allow-Methods"]
+				if allowMethods != "" {
+					fmt.Printf("   Allowed Methods: %s\n", allowMethods)
+				}
+
+				// Show allowed headers
+				allowHeaders := corsHeaders["Access-Control-Allow-Headers"]
+				if allowHeaders != "" {
+					fmt.Printf("   Allowed Headers: %s\n", allowHeaders)
+				}
+
+				// Check credentials
+				allowCredentials := corsHeaders["Access-Control-Allow-Credentials"]
+				if allowCredentials == "true" {
+					fmt.Printf("   Credentials: Allowed\n")
+				} else {
+					fmt.Printf("   Credentials: Not allowed\n")
+				}
+
+				// Show max age
+				maxAge := corsHeaders["Access-Control-Max-Age"]
+				if maxAge != "" {
+					fmt.Printf("   Max Age: %s seconds\n", maxAge)
+				}
+
+				// Show exposed headers
+				exposeHeaders := corsHeaders["Access-Control-Expose-Headers"]
+				if exposeHeaders != "" {
+					fmt.Printf("   Exposed Headers: %s\n", exposeHeaders)
+				}
 			}
 		}
 
-		// Show max age
-		maxAge := corsHeaders["Access-Control-Max-Age"]
-		if maxAge != "" && !quiet {
-			fmt.Printf("   Max Age: %s seconds\n", maxAge)
+		// Show all headers in verbose mode
+		if verbose && !quiet && outputFormat == "text" {
+			fmt.Println("\n=== All Response Headers ===")
+			for name, values := range resp.Header {
+				fmt.Printf("%s: %s\n", name, strings.Join(values, ", "))
+			}
 		}
-
-		// Show exposed headers
-		exposeHeaders := corsHeaders["Access-Control-Expose-Headers"]
-		if exposeHeaders != "" && !quiet {
-			fmt.Printf("   Exposed Headers: %s\n", exposeHeaders)
-		}
-	}
-
-	// Show all headers in verbose mode
-	if verbose && !quiet {
-		fmt.Println("\n=== All Response Headers ===")
-		for name, values := range resp.Header {
-			fmt.Printf("%s: %s\n", name, strings.Join(values, ", "))
-		}
-	}
-
-	// Return exit code:
-	// 0 = CORS enabled (success)
-	// 1 = CORS not enabled (failure)
-	// 2 = HTTP error status codes (4xx, 5xx)
-	if resp.StatusCode >= 400 {
-		exitCode = 2
 	}
 
 	return exitCode
