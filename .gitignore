@@ -6,19 +6,24 @@
 
 # Dependencies
 vendor/
+*.mod
+*.sum
 
 # Logs and temp files
 *.log
 *.tmp
+*.swp
 
 # Environment
 .env
 .env.local
-.env.*
+*.env.*
 
 # Editors
 .vscode/
 .idea/
+*.swp
+*.swo
 
 # Coverage
 coverage/
@@ -28,6 +33,4 @@ htmlcov/
 # Go-specific
 *.test
 *.prof
-go.mod
-go.sum
 ```
